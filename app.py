@@ -1,8 +1,8 @@
 """
-Payment Failure Triage Agent — demo interface.
+Streamlit demo for the Payment Failure Triage Agent.
 
-Deliberately plain. The brief asks for core logic over surface polish, so the
-UI's only job is to make the agent's reasoning legible: what it decided, why,
+Kept deliberately plain - the brief wants core logic over surface polish, so
+this just needs to make the agent's reasoning legible: what it decided, why,
 and what it did about it.
 """
 
@@ -15,6 +15,18 @@ from src.agent.schemas import TransactionContext
 from src.agent.graph import triage
 
 st.set_page_config(page_title="Payment Failure Triage Agent", layout="wide")
+
+st.markdown(
+    """
+    <style>
+    h1 { font-size: 2.05rem !important; font-weight: 700 !important; }
+    h2, h3 { font-weight: 600 !important; }
+    [data-testid="stMetricValue"] { font-size: 1.6rem !important; }
+    [data-testid="stMetricLabel"] { font-size: 0.85rem !important; opacity: 0.75; }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
 
 RECOV_COLOR = {
     "auto_retry": "#1a7f37",
@@ -60,7 +72,7 @@ st.title("Payment Failure Triage Agent")
 st.caption(
     "A failed payment arrives as an opaque gateway code. This agent classifies "
     "the root cause, decides whether it can be recovered, and dispatches the "
-    "next action — with every step traceable."
+    "next action, with every step traceable."
 )
 
 left, right = st.columns([1, 1.4])
@@ -115,17 +127,17 @@ with right:
 
         st.subheader("Decision")
         m1, m2, m3 = st.columns(3)
-        m1.metric("Root cause", c.failure_class.value.replace("_", " "))
+        m1.metric("Root Cause", c.failure_class.value.replace("_", " ").title())
         m2.metric("Confidence", f"{c.confidence:.0%}")
-        m3.metric("Action", r.action.value.replace("_", " "))
+        m3.metric("Action", r.action.value.replace("_", " ").title())
 
         color = RECOV_COLOR.get(a.recoverability.value, "#57606a")
         st.markdown(
             f"<div style='padding:8px 12px;border-left:4px solid {color};"
             f"background:rgba(127,127,127,0.07);margin:8px 0 16px 0;'>"
-            f"<strong>Recoverability:</strong> {a.recoverability.value.replace('_',' ')}"
+            f"<strong>Recoverability:</strong> {a.recoverability.value.replace('_',' ').title()}"
             f"&nbsp;&nbsp;|&nbsp;&nbsp;<strong>Retryable:</strong> {a.is_retryable}"
-            f"{f'&nbsp;&nbsp;|&nbsp;&nbsp;<strong>Retry in:</strong> {r.retry_after_minutes} min' if r.retry_after_minutes else ''}"
+            f"{f'&nbsp;&nbsp;|&nbsp;&nbsp;<strong>Retry In:</strong> {r.retry_after_minutes} min' if r.retry_after_minutes else ''}"
             f"</div>",
             unsafe_allow_html=True,
         )
@@ -138,9 +150,9 @@ with right:
             st.warning(r.merchant_note)
 
         st.markdown("**Reasoning**")
-        st.write(f"*Classification* — {c.reasoning}")
-        st.write(f"*Recoverability* — {a.reasoning}")
-        st.write(f"*Action* — {r.reasoning}")
+        st.markdown(f"**Classification:** {c.reasoning}")
+        st.markdown(f"**Recoverability:** {a.reasoning}")
+        st.markdown(f"**Action:** {r.reasoning}")
 
         with st.expander("Execution trace and tool calls"):
             for step in res.trace:
@@ -156,7 +168,7 @@ with right:
 
 st.markdown("---")
 st.caption(
-    "Evaluation results for this agent are in `eval_results.json` — "
-    "classification accuracy, recoverability accuracy, LLM-as-a-Judge action "
+    "Evaluation results for this agent are in `eval_results.json`: "
+    "classification accuracy, recoverability accuracy, LLM-as-a-judge action "
     "scoring, and a hard safety check that no never-retry failure is ever retried."
 )

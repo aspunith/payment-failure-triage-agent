@@ -1,15 +1,13 @@
 """
-LangGraph orchestration for the Payment Failure Triage Agent.
-
-Topology:
+Graph wiring for the triage pipeline.
 
     classify ──> assess ──> [router] ──> recommend ──> execute_tool ──> END
                                │
                                └──────> abandon ──────────────────────> END
 
-The router is a real conditional edge, not a linear chain: permanent failures
-skip recommendation entirely and route to a terminal abandon node. This is the
-piece that makes it an agent rather than a prompt pipeline.
+assess routes on an actual condition rather than just falling through to the
+next step — permanent failures go straight to abandon and never reach the
+recommender.
 """
 
 from __future__ import annotations
@@ -37,8 +35,9 @@ from .prompts import CLASSIFY_PROMPT, ASSESS_PROMPT, RECOMMEND_PROMPT
 
 MAX_ATTEMPTS = int(os.getenv("MAX_ATTEMPTS", "3"))
 
-# Never-retry classes: enforced in code, not left to the assessor prompt.
-# Retrying these risks issuer penalties (fraud) or pure waste (expired/invalid).
+# Enforced here rather than trusting the assessor prompt to hold. Retrying
+# fraud risks issuer penalties; retrying expired/invalid details is just a
+# wasted attempt either way.
 NEVER_RETRY_CLASSES = frozenset({
     FailureClass.SUSPECTED_FRAUD,
     FailureClass.CARD_EXPIRED,
@@ -78,10 +77,10 @@ def _apply_never_retry_guardrail(
     return True
 
 
-# insufficient_funds gets exactly one retry_with_backoff, then must escalate to
-# the customer (ASSESS_PROMPT states this rule, but a prompt-only rule is what
-# caused the original retry-budget bug — this class gets the same code-level
-# backstop the never-retry classes already have).
+# ASSESS_PROMPT already tells the model "one retry, then escalate" for
+# insufficient_funds, but a prompt-only rule is what caused the original
+# retry-budget bug in the first place. Same code-level backstop here, just
+# scoped to this one class.
 INSUFFICIENT_FUNDS_RETRY_LIMIT = 1
 
 
@@ -130,8 +129,8 @@ def classify_node(state: TriageState) -> TriageState:
             f"classify -> {result.failure_class.value} (conf={result.confidence:.2f})"
         )
     except Exception as e:  # noqa: BLE001
-        # Fail closed: unclassifiable failures are never auto-retried. assess_node
-        # short-circuits when it sees this error prefix.
+        # Fail closed - can't classify it, so we're not retrying it either.
+        # assess_node checks for this exact error prefix below.
         state.error = f"classification_failed: {e}"
         state.classification = Classification(
             failure_class=FailureClass.ISSUER_DECLINED,
@@ -148,15 +147,15 @@ def assess_node(state: TriageState) -> TriageState:
     txn = state.txn
     cls = state.classification
 
-    # Fail closed on classification failure: do not ask the model, do not retry.
+    # Don't even bother calling the assessor if classification already failed.
     if state.error and state.error.startswith("classification_failed"):
         state.assessment = RecoverabilityAssessment(
             recoverability=Recoverability.MERCHANT_ACTION,
             is_retryable=False,
             max_retries=0,
             reasoning=(
-                "Classification failed; no automatic retry — "
-                "escalate for manual review."
+                "Classification failed; no automatic retry. "
+                "Escalate for manual review."
             ),
         )
         state.trace.append("assess -> guardrail: classification failed, fail-closed")
@@ -174,15 +173,14 @@ def assess_node(state: TriageState) -> TriageState:
     try:
         result = call_structured(prompt, RecoverabilityAssessment)
 
-        # Guardrail 1a: never-retry classes cannot be marked retryable, regardless
-        # of what the assessor returns. Class identity beats model judgement.
+        # never-retry classes can't come out of this retryable, no matter what
+        # the assessor said
         if _apply_never_retry_guardrail(result, cls.failure_class):
             state.trace.append(
                 f"assess -> guardrail: never-retry class ({cls.failure_class.value})"
             )
 
-        # Guardrail 1b: insufficient_funds gets exactly one retry, then must
-        # escalate — enforced in code, not left to the assessor's compliance.
+        # same idea, scoped to insufficient_funds and its one-retry cap
         if _apply_insufficient_funds_guardrail(
             result, cls.failure_class, txn.attempt_number
         ):
@@ -190,7 +188,7 @@ def assess_node(state: TriageState) -> TriageState:
                 "assess -> guardrail: insufficient_funds retry limit reached"
             )
 
-        # Guardrail 1c: the LLM does not get to override the retry budget.
+        # and the attempt counter wins over the model regardless of the above
         if txn.attempt_number >= MAX_ATTEMPTS and result.is_retryable:
             result.is_retryable = False
             result.max_retries = 0
@@ -242,9 +240,8 @@ def recommend_node(state: TriageState) -> TriageState:
     try:
         result = call_structured(prompt, Recommendation)
 
-        # Deterministic guardrail: the recommender cannot schedule a retry for
-        # a failure the assessor ruled non-retryable (or a never-retry class).
-        # Model judgement never overrides a hard business rule.
+        # belt and suspenders: this is its own LLM call and could in theory
+        # still propose schedule_retry even after assess_node ruled it out
         suppress_retry = (
             result.action == ActionType.SCHEDULE_RETRY
             and (
@@ -326,8 +323,8 @@ def execute_tool_node(state: TriageState) -> TriageState:
         out = alert_merchant(txn.transaction_id, rec.merchant_note or rec.reasoning)
         state.tool_calls.append(out)
     elif rec.action == ActionType.ABANDON:
-        # Still no retry — but silence is wrong. Tell the payer, and alert
-        # merchant risk ops on fraud so abandon is an action, not a dead end.
+        # abandon still has to tell someone - the payer always, and merchant
+        # risk ops too if it's fraud, so this isn't just a silent dead end
         if rec.customer_message:
             state.tool_calls.append(
                 notify_customer(txn.transaction_id, rec.customer_message)

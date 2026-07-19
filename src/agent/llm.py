@@ -1,9 +1,10 @@
 """
-LLM client wrapper with structured-output enforcement.
+Thin LLM wrapper that returns validated Pydantic objects instead of raw text.
 
-Provider-agnostic by design: set LLM_PROVIDER to 'openai' or 'anthropic'.
-Structured output is enforced by parsing + Pydantic validation with a bounded
-repair loop, so the agent never propagates malformed model output downstream.
+Switch providers with LLM_PROVIDER (openai / anthropic). Output goes through
+JSON parsing + schema validation with a couple of repair attempts, so a
+malformed response gets one or two chances to fix itself before the caller
+has to deal with it.
 """
 
 from __future__ import annotations
@@ -28,9 +29,9 @@ MAX_REPAIR_ATTEMPTS = 2
 def _extract_json(text: str) -> str:
     """Pull a JSON object out of a model response.
 
-    Three fallbacks, in order: fenced ```json block, fenced plain block, first
-    balanced brace span. This mirrors the extraction strategy that survives
-    real production model drift.
+    Tries a fenced ```json block first, then any fenced block, then just the
+    first {...} span in the text. Models don't always follow the "JSON only"
+    instruction, so this has to be a little forgiving.
     """
     fenced = re.search(r"```(?:json)?\s*(\{.*?\})\s*```", text, re.DOTALL)
     if fenced:
@@ -78,9 +79,10 @@ def _raw_completion(prompt: str) -> str:
 def call_structured(prompt: str, schema: Type[T]) -> T:
     """Call the LLM and return a validated instance of `schema`.
 
-    Retries with an explicit repair instruction if validation fails. Raises
-    after MAX_REPAIR_ATTEMPTS so the caller's fallback path takes over —
-    the agent degrades gracefully rather than crashing.
+    On a parse/validation failure, re-prompts with the error message attached
+    and tries again. After MAX_REPAIR_ATTEMPTS it gives up and raises, and the
+    calling node is responsible for handling that (see graph.py, every node
+    has a fallback).
     """
     last_error: Exception | None = None
     current_prompt = prompt

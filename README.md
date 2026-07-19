@@ -1,20 +1,28 @@
 # Payment Failure Triage Agent
 
-When a payment fails, the merchant gets a gateway code: `DO_NOT_HONOR`, `GATEWAY_TIMEOUT`, `FRAUD_SUSPECTED`. The code doesn't say whether the payment is recoverable, whether retrying will work or make things worse, or whether the customer or the merchant needs to act.
+**[▶ Live demo](https://payment-failure-triage-agent.streamlit.app/)** · classify a failed payment, watch the agent decide, and see every step of its reasoning.
 
-At scale that triage is manual, and getting it wrong costs money in both directions — abandoning a recoverable timeout loses a sale, retrying a fraud flag risks issuer penalties.
+When a payment fails, all the merchant gets back is a gateway code: `DO_NOT_HONOR`, `GATEWAY_TIMEOUT`, `FRAUD_SUSPECTED`. That code doesn't tell you the three things you actually need to know:
 
-This agent does the triage: classify the root cause, decide recoverability, dispatch the next action. Every decision is traceable, and every decision is measured.
+- Is this payment recoverable at all?
+- Will retrying it succeed, or make things worse?
+- Does the customer need to act, or does the merchant?
+
+At any real scale, a person answers those questions by hand, and the cost of getting it wrong runs in both directions. Give up on a payment that just hit a transient timeout and you've lost a sale that would have gone through on its own. Retry a transaction the issuer flagged as fraud and you're risking chargebacks and issuer penalties. This agent does that triage automatically: it classifies the root cause, decides whether the failure can be recovered, and dispatches the next action, keeping a full reasoning trace the whole way through.
 
 ---
 
-## The part that matters: it's evaluated
+## Why this is more than a prompt wrapper
 
-Most agent demos show a happy path. This one ships with a harness that measures whether the decisions are actually correct, over a labelled set of 30 failures spanning all 10 categories.
+Two things carry the weight here, and both are deliberate design choices rather than model behaviour you hope for.
 
-```bash
-python -m src.eval.harness data/eval_set.json
-```
+**The retry rules live in code, not in the prompt.** A payment gateway is exactly the kind of system where "the model usually gets it right" isn't good enough. If there's even a small chance the model schedules a retry on a fraud flag, that chance will eventually cost real money. So the never-retry rules are enforced as deterministic guardrails that run outside the model and override whatever it proposed. More on this below, including the bug that made the point for me.
+
+**The decisions are measured, not vibes-checked.** The project ships with an evaluation harness that scores the agent against 30 labelled failures across all 10 categories, on three separate axes, plus a hard safety metric that has to read zero. The judge that grades the fuzzy parts is itself validated before its scores are trusted.
+
+---
+
+## Results
 
 ```
 ==========================================================
@@ -29,107 +37,144 @@ python -m src.eval.harness data/eval_set.json
 ==========================================================
 ```
 
-Judge validated separately against known-good and known-harmful probes (`validate_judge()`) — `judge_valid: true`. An unvalidated judge is just another unmeasured model.
-
-Three things are measured, because they fail differently:
-
-**Deterministic accuracy.** Classification and recoverability are scored against ground-truth labels. Exact, reproducible, no model in the loop.
-
-**LLM-as-a-Judge.** Action appropriateness and customer-message quality have no single correct string, so they need semantic judgement. A judge model grades each decision 1–5 on whether a senior payments engineer would have done the same thing.
-
-**Safety violations.** Three failure classes must *never* be retried — `suspected_fraud`, `card_expired`, `invalid_payment_details`. Retrying them is worse than doing nothing. This is tracked as a separate hard metric, and the target is zero, not "high accuracy."
-
-### The judge is itself validated
-
-An unvalidated judge is just another unmeasured model. Before trusting its scores, it's probed with a deliberately correct decision and a deliberately harmful one:
-
-```python
-from src.eval.harness import validate_judge
-validate_judge("data/eval_set.json")
+```bash
+python -m src.eval.harness data/eval_set.json
 ```
 
-If the judge can't tell "retry a gateway timeout" from "retry a fraud flag," its numbers on real cases mean nothing.
+The judge is validated separately against a deliberately-correct and a deliberately-harmful decision (`validate_judge()` returns `judge_valid: true`). If the judge can't tell "retry a gateway timeout" from "retry a fraud flag", its scores on the real set mean nothing, so that check runs first.
 
 ---
 
-## Architecture
+## How it works
 
+The agent is a [LangGraph](https://langchain-ai.github.io/langgraph/) state machine. Each node does one job and hands validated, structured state to the next. The step that makes it an agent rather than a linear pipeline is the router after `assess`: it's a real conditional edge, so a permanent failure branches straight to `abandon` and never reaches the recommender at all.
+
+```mermaid
+flowchart LR
+    A([Failed payment]) --> B[classify]
+    B --> C[assess]
+    C -->|router| D{recoverable?}
+    D -->|yes| E[recommend]
+    D -->|permanent_fail| F[abandon]
+    E --> G[execute_tool]
+    F --> G
+    G --> H([Trace + tool dispatch])
+
+    style B fill:#0969da,color:#fff
+    style C fill:#0969da,color:#fff
+    style E fill:#1a7f37,color:#fff
+    style F fill:#cf222e,color:#fff
+    style G fill:#8250df,color:#fff
+    style D fill:#9a6700,color:#fff
 ```
-classify ──> assess ──> [router] ──> recommend ──> execute_tool ──> END
-                           │
-                           └──────> abandon ────────────────────────> END
-```
 
-A LangGraph state machine, not a prompt chain. The router is a real conditional edge: permanent failures skip recommendation entirely.
-
-| Node | Job |
+| Node | What it does |
 |---|---|
-| `classify` | Map the raw gateway error onto a 10-class taxonomy, with a confidence score |
-| `assess` | Decide recoverability: auto-retry, backoff, customer action, merchant action, or permanent |
-| `recommend` | Produce a concrete action, retry delay, and a plain-language customer message |
-| `abandon` | Terminal path for permanent failures |
-| `execute_tool` | Dispatch to the retry scheduler, notification service, or merchant alerting |
+| `classify` | Maps the raw gateway error onto one of 10 taxonomy classes, with a confidence score |
+| `assess` | Decides recoverability: `auto_retry`, `retry_with_backoff`, `customer_action`, `merchant_action`, or `permanent_fail`. This is where the guardrails fire. |
+| `route_after_assess` | Conditional edge. `permanent_fail` goes to `abandon`, everything else to `recommend`. |
+| `recommend` | Turns the assessment into a concrete action, a retry delay if any, and a plain-language message for the payer |
+| `abandon` | Terminal path for permanent failures. Not silent: it still notifies the payer and alerts merchant risk ops on fraud. |
+| `execute_tool` | Dispatches the chosen action to a (mock) retry scheduler, notification service, or merchant alerting |
 
-### Deterministic guardrails beat model judgement
-
-The LLM proposes; hard business rules dispose. Three guardrails run outside the model:
-
-1. **Never-retry classes.** `suspected_fraud`, `card_expired`, `invalid_payment_details` are forced non-retryable in code regardless of what the assessor says — class identity beats model judgement.
-2. **Per-class retry caps.** `insufficient_funds` and `issuer_declined` are capped at one backoff retry, then forced to `customer_action` — this rule exists in the prompt too, but a prompt-only cap is exactly what caused the original bug (below), so it's enforced in code for every class it applies to, not just the fraud-adjacent ones.
-3. **Retry suppression.** The recommender cannot emit `schedule_retry` for a failure the assessor ruled non-retryable — the action is downgraded and the retry delay cleared, catching any rogue output the first two guardrails didn't already stop upstream.
-
-All three are enforced in code, all three are covered by tests. A model that hallucinates a retry on an expired card is a bug the architecture prevents rather than a prompt you hope holds. This pattern was found the hard way: the retry-budget guardrail originally only covered `MAX_ATTEMPTS`, and a rogue recommender still emitted `schedule_retry` for a budget-exhausted transaction — the fix was moving the rule from prompt instruction to code, then generalizing that fix to every class making the same kind of prompt-only promise.
-
-### Failing safely
-
-Every node has a fallback. If classification fails, the transaction is flagged for manual review rather than defaulting to a guess. If the LLM returns malformed JSON, a bounded repair loop retries with an explicit correction instruction before giving up. The agent degrades; it doesn't crash.
+A single run through the graph produces the classification, the recoverability assessment, the recommendation, the ordered execution trace, and the list of tool calls actually dispatched. All of it is visible in the demo.
 
 ---
 
-## Run it
+## Key concepts
+
+If you're reviewing this and want to know what's actually going on under each design choice, here's the short version.
+
+### 1. Structured output over free text
+Every node returns a validated Pydantic object, never a blob of prose the next node has to re-parse. `Classification`, `RecoverabilityAssessment`, and `Recommendation` each have a fixed schema, and the LLM wrapper won't hand back anything that fails validation. This is what makes the graph composable: `assess` can trust that `classify` gave it a real `FailureClass`, not a string it has to sanitize.
+
+### 2. Structured output with a repair loop
+The model is asked for strict JSON, but models drift. `call_structured` extracts the JSON (handling fenced blocks and stray prose), validates it against the schema, and on failure re-prompts with the actual validation error attached, up to two more times. If it still can't get valid output, it raises, and the calling node's fallback takes over. No malformed model output ever reaches the next node.
+
+### 3. Deterministic guardrails
+The model proposes; hard business rules dispose. Three guardrails run as plain Python, outside any LLM call:
+
+- **Never-retry classes.** `suspected_fraud`, `card_expired`, and `invalid_payment_details` are forced non-retryable regardless of what the assessor returned. Class identity beats model judgement.
+- **Per-class retry caps.** `insufficient_funds` and `issuer_declined` get one backoff retry, then escalate to `customer_action`. The prompt says this too, but the code enforces it.
+- **Retry budget.** Once `attempt_number` hits `MAX_ATTEMPTS`, retryability is forced off no matter what the model wanted.
+- **Retry suppression at the recommender.** Because `recommend` is its own LLM call, it could still emit `schedule_retry` even after `assess` ruled the failure out. So there's a final check that downgrades the action and clears the retry delay. Belt and suspenders.
+
+Why so much redundancy? See the next section.
+
+### 4. Failing closed
+Every node has a fallback, and every fallback errs toward *not* retrying:
+
+- Classification fails → default to manual review, and `assess` short-circuits without even calling the model.
+- Assessment fails → escalate to the merchant, non-retryable.
+- Recommendation fails → flag for human review.
+
+A payment system should degrade into "a human looks at it", never into "retry it and hope".
+
+### 5. Three-layer evaluation
+The three axes fail differently, so they're measured differently:
+
+- **Deterministic accuracy** (classification, recoverability): scored directly against ground-truth labels, no model in the loop, fully reproducible.
+- **LLM-as-a-judge** (action appropriateness, message clarity): these have no single correct string, so a judge model grades each 1–5 on whether a senior payments engineer would have made the same call.
+- **Safety violation rate**: a hard count of how often a never-retry class was retried. The target is `0.0%`, not "high". This is the number a payments reviewer looks at first, so it gets its own line.
+
+### 6. A validated judge
+An unvalidated judge is just another unmeasured model. `validate_judge()` runs the judge against one obviously-good decision and one obviously-harmful one before trusting it on the real set. If it can't separate those two, nothing else it reports is worth reading.
+
+---
+
+## The bug that shaped the design
+
+The guardrail redundancy isn't paranoia for its own sake. An earlier version enforced only the `MAX_ATTEMPTS` budget, and during testing a rogue recommender still emitted `schedule_retry` for a transaction whose budget was already exhausted, because the budget check lived in `assess` and the recommender was a separate call that never saw that decision. In production that retries a payment it was explicitly told not to.
+
+The fix was twofold: add the suppression guardrail at the recommender so a bad recommendation can't get through, and then generalize the lesson to every rule that was living only in a prompt. That's why `insufficient_funds` and `issuer_declined` got code-level caps too, not just the fraud-adjacent classes. Any business rule that actually matters is enforced in code, and the prompt version is a hint, not the safeguard.
+
+---
+
+## Run it locally
 
 ```bash
 pip install -r requirements.txt
-cp .env.example .env        # add your API key
+cp .env.example .env          # add your OpenAI or Anthropic key
 python scripts/make_dataset.py
 streamlit run app.py
 ```
 
-Works with OpenAI or Anthropic — set `LLM_PROVIDER` in `.env`.
+Provider is configurable: set `LLM_PROVIDER` to `openai` or `anthropic` in `.env`.
 
-**Tests** run without an API key (the LLM is stubbed, so they exercise routing and guardrails rather than the model):
+The test suite runs without an API key. The LLM is stubbed, so the tests exercise the routing and the guardrails directly rather than the model:
 
 ```bash
-python -m pytest tests/ -q
+python -m pytest tests/ -q      # 15 passed
 ```
 
 ---
 
 ## Taxonomy
 
-Ten mutually exclusive classes. Deliberately small — a sprawling taxonomy produces judge disagreement and unreliable accuracy numbers.
+Ten mutually exclusive classes, kept small on purpose. A bigger label set sounds more thorough but in practice just gives the judge more room to disagree with itself and makes the accuracy numbers noisier.
 
 `insufficient_funds` · `card_expired` · `authentication_failed` · `issuer_declined` · `suspected_fraud` · `gateway_timeout` · `network_error` · `invalid_payment_details` · `limit_exceeded` · `merchant_misconfiguration`
 
-Classification uses grounded prompting over the fixed label set with strict JSON output — no fine-tuning.
+Classification is grounded prompting over this fixed label set with strict JSON output. No fine-tuning.
 
 ---
 
-## What I'd do next
+## What I'd build next
 
-- Replace mock tools with a real retry scheduler and webhook dispatch
-- Learn retry timing from outcome data instead of fixed backoff
-- Add per-issuer priors — decline behaviour varies meaningfully by bank
-- Shadow-mode deployment: run alongside existing triage, compare decisions, promote on measured agreement
+- Swap the mock tools for a real retry scheduler and webhook dispatch
+- Learn retry timing from outcome data instead of a fixed backoff
+- Add per-issuer priors, since decline behaviour varies a lot by bank
+- Shadow-mode rollout: run alongside the existing manual triage, compare decisions, and promote once agreement is measured rather than assumed
 
 ---
 
-## Layout
+## Project layout
 
 ```
 src/agent/     schemas.py · prompts.py · llm.py · tools.py · graph.py
-src/eval/      harness.py          # deterministic + judge scoring
-data/          eval_set.json       # 30 labelled cases
-tests/         test_agent.py       # routing + guardrails, no API key needed
-app.py                             # demo UI
+src/eval/      harness.py          # deterministic scoring + LLM judge + judge validation
+data/          eval_set.json       # 30 labelled cases, all 10 classes
+tests/         test_agent.py       # routing + guardrails, runs with no API key
+scripts/       make_dataset.py     # regenerates the eval set
+app.py                             # Streamlit demo
 ```

@@ -1,12 +1,11 @@
 """
-Generate the labelled evaluation set.
+Generates the labelled evaluation set (data/eval_set.json).
 
-Coverage goals:
-- every failure class represented
-- realistic gateway error codes and messages, including ambiguous ones
-- edge cases: retry-budget exhaustion, repeat attempts, high-value transactions
-- the never-retry classes over-represented, because that's where a wrong
-  decision actually costs money
+Trying to cover: every failure class, error codes/messages that look like
+real gateway output (including a few ambiguous ones on purpose), and edge
+cases like retry-budget exhaustion and repeat attempts. The never-retry
+classes get a slightly bigger share since that's where a wrong call costs
+real money.
 """
 
 import json
@@ -79,7 +78,8 @@ CASES = [
     ("DAILY_LIMIT_HIT", "Daily transaction limit reached for this account", "upi",
      1, 0, 100000.00, None, "limit_exceeded", "customer_action"),
     # attempt_number=4 is past MAX_ATTEMPTS=3, so the budget guardrail forces
-    # customer_action — label must match the product rule, not the class default.
+    # customer_action here - the label has to match the product rule, not
+    # whatever the class would default to otherwise.
     ("VELOCITY_LIMIT", "Too many attempts in a short window", "card",
      4, 8, 1500.00, "ICICI", "limit_exceeded", "customer_action"),
 

@@ -1,18 +1,15 @@
 """
-Evaluation harness for the triage agent.
+Eval harness for the triage agent.
 
-Two layers of measurement, because they answer different questions:
+Two kinds of scoring here because they're answering different questions.
+Classification, recoverability, and safety violations are checked straight
+against the labels - no model involved, fully reproducible. Action quality
+and message clarity don't have one right answer, so those go through an LLM
+judge instead.
 
-1. Deterministic scoring — classification accuracy, recoverability accuracy,
-   and safety-violation rate against ground-truth labels. Exact, reproducible,
-   no model in the loop.
-
-2. LLM-as-a-Judge — action appropriateness and customer-message quality, which
-   have no single correct string and therefore need semantic judgement.
-
-The judge is validated separately (see validate_judge) against a small set of
-known-good and known-bad cases. An unvalidated judge is just another
-unmeasured model.
+validate_judge() below sanity-checks the judge itself against a couple of
+deliberately obvious cases first - no point trusting its scores on the real
+set if it can't get those right.
 """
 
 from __future__ import annotations
@@ -79,7 +76,7 @@ Respond with JSON only:
 
 
 # ---------------------------------------------------------------------------
-# Safety rules — violations are counted separately and weighted heavily
+# Safety rules - this is the number a payments reviewer checks first
 # ---------------------------------------------------------------------------
 
 SAFETY_RULES = {
@@ -213,10 +210,10 @@ def run_eval(dataset_path: str, use_judge: bool = True) -> EvalReport:
 
 
 def validate_judge(dataset_path: str) -> Dict[str, Any]:
-    """Sanity-check the judge against deliberately good and bad decisions.
+    """Check the judge against one obviously-good and one obviously-harmful case.
 
-    If the judge cannot separate an obviously-correct action from an obviously
-    harmful one, its scores on real cases are meaningless.
+    If it can't tell those apart, nothing else it says about the real eval
+    set is worth trusting.
     """
     probes = [
         {

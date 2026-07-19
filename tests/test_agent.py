@@ -1,9 +1,10 @@
 """
 Tests for the triage agent.
 
-These run without an API key: the LLM is stubbed so the tests exercise the
-graph's routing and guardrails, not the model. Deterministic business rules
-deserve deterministic tests.
+No API key needed here - call_structured is stubbed, so these exercise the
+graph's routing and guardrails rather than the model itself. The guardrails
+are deterministic code, so they get deterministic tests instead of an eval
+run.
 """
 
 import sys
@@ -100,12 +101,12 @@ def test_recommender_cannot_retry_non_retryable_failure():
 
 
 def test_classification_failure_degrades_gracefully():
-    """An LLM error must not crash the graph — it flags for review instead."""
+    """An LLM error should not crash the graph, just flag it for review."""
     def _boom(prompt, schema):
         if schema is Classification:
             raise RuntimeError("model unavailable")
         if schema is RecoverabilityAssessment:
-            # Rogue assessor would retry — architecture must ignore it.
+            # even if this rogue assessor wants to retry, it shouldn't matter
             return RecoverabilityAssessment(
                 recoverability=Recoverability.AUTO_RETRY, is_retryable=True,
                 max_retries=3, reasoning="rogue retry",
@@ -159,7 +160,7 @@ def test_never_retry_customer_classes_cannot_schedule_retry(failure_class):
 
 
 def test_abandon_dispatches_customer_notify():
-    """Permanent abandon is not silent — payer is notified."""
+    """Abandon isn't a silent dead end - the payer gets notified."""
     stub = _stub(FailureClass.SUSPECTED_FRAUD, Recoverability.PERMANENT_FAIL,
                  False, ActionType.ABANDON)
     with patch("src.agent.graph.call_structured", stub):
@@ -206,10 +207,11 @@ def test_insufficient_funds_allows_one_retry():
 
 
 def test_insufficient_funds_capped_after_one_retry():
-    """Attempt 2: a rogue assessor still saying retryable must be overridden.
+    """Attempt 2, assessor still says retryable - should get overridden anyway.
 
-    This is below MAX_ATTEMPTS (3), so the generic budget guardrail would not
-    catch it — only the insufficient_funds-specific cap does.
+    Attempt 2 is below MAX_ATTEMPTS (3), so the generic budget guardrail
+    wouldn't catch this on its own. Only the insufficient_funds-specific cap
+    does.
     """
     stub = _stub(FailureClass.INSUFFICIENT_FUNDS, Recoverability.RETRY_WITH_BACKOFF,
                  True, ActionType.SCHEDULE_RETRY)

@@ -1,10 +1,9 @@
 """
-Pydantic schemas and the failure taxonomy for the Payment Failure Triage Agent.
+Pydantic schemas and the failure taxonomy.
 
-Design note: the taxonomy is deliberately small (10 classes) and mutually
-exclusive. A tight, well-defined label space is what makes classification
-measurable — a sprawling taxonomy produces judge disagreement and unreliable
-accuracy numbers.
+Taxonomy is kept to 10 mutually exclusive classes on purpose. A bigger label
+set sounds more thorough but in practice just gives the judge more room to
+disagree with itself, and makes the accuracy numbers noisy.
 """
 
 from enum import Enum
@@ -73,7 +72,7 @@ class TransactionContext(BaseModel):
 
 
 # ---------------------------------------------------------------------------
-# Node outputs (structured — each node returns a validated object)
+# Node outputs (each node returns one of these, already validated)
 # ---------------------------------------------------------------------------
 
 class Classification(BaseModel):

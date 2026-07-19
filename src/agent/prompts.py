@@ -1,9 +1,9 @@
 """
-Prompts for each node.
+Prompts for each graph node.
 
-Design note: every prompt states the closed label set explicitly and demands
-structured JSON. Grounded prompting over a fixed taxonomy — no fine-tuning —
-is what keeps classification reliable and auditable.
+Every prompt spells out the closed label set and asks for strict JSON back.
+No fine-tuning, just grounded prompting over a fixed taxonomy — good enough
+to keep classification reliable and easy to audit.
 """
 
 CLASSIFY_PROMPT = """You are a payment failure triage specialist. Classify the \

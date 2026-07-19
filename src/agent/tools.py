@@ -1,9 +1,9 @@
 """
-Mock downstream tools.
+Mock downstream integrations: retry scheduler, notifications, merchant alerts.
 
-These stand in for real systems (retry scheduler, notification service, merchant
-alerting). They return structured confirmation strings so tool dispatch is
-visible in the trace — the demo shows the agent *acting*, not just advising.
+Swap these for real API calls later. For now they just return a confirmation
+string so the trace shows the agent actually dispatching something, not only
+recommending it.
 """
 
 from datetime import datetime, timedelta, timezone
