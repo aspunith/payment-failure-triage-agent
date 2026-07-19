@@ -1,0 +1,8 @@
+langgraph>=0.2.0
+langchain-core>=0.3.0
+pydantic>=2.0
+openai>=1.40
+anthropic>=0.34
+streamlit>=1.38
+python-dotenv>=1.0
+pytest>=8.0

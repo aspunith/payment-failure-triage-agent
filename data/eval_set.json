@@ -1,0 +1,482 @@
+[
+  {
+    "transaction": {
+      "transaction_id": "txn_0001",
+      "error_code": "GATEWAY_TIMEOUT",
+      "error_message": "Upstream gateway did not respond within 30s",
+      "amount": 2499.0,
+      "currency": "INR",
+      "payment_method": "card",
+      "attempt_number": 1,
+      "minutes_since_first_attempt": 0,
+      "customer_id": "cust_002",
+      "issuer": "HDFC"
+    },
+    "true_class": "gateway_timeout",
+    "true_recoverability": "auto_retry"
+  },
+  {
+    "transaction": {
+      "transaction_id": "txn_0002",
+      "error_code": "TIMEOUT_ERR",
+      "error_message": "Request timed out at acquirer",
+      "amount": 899.5,
+      "currency": "INR",
+      "payment_method": "netbanking",
+      "attempt_number": 1,
+      "minutes_since_first_attempt": 0,
+      "customer_id": "cust_003",
+      "issuer": "ICICI"
+    },
+    "true_class": "gateway_timeout",
+    "true_recoverability": "auto_retry"
+  },
+  {
+    "transaction": {
+      "transaction_id": "txn_0003",
+      "error_code": "UPSTREAM_TIMEOUT",
+      "error_message": "No response from payment processor",
+      "amount": 150.0,
+      "currency": "INR",
+      "payment_method": "upi",
+      "attempt_number": 2,
+      "minutes_since_first_attempt": 4,
+      "customer_id": "cust_004",
+      "issuer": null
+    },
+    "true_class": "gateway_timeout",
+    "true_recoverability": "auto_retry"
+  },
+  {
+    "transaction": {
+      "transaction_id": "txn_0004",
+      "error_code": "NETWORK_ERROR",
+      "error_message": "Connection reset by peer during authorization",
+      "amount": 5600.0,
+      "currency": "INR",
+      "payment_method": "card",
+      "attempt_number": 1,
+      "minutes_since_first_attempt": 0,
+      "customer_id": "cust_005",
+      "issuer": "SBI"
+    },
+    "true_class": "network_error",
+    "true_recoverability": "auto_retry"
+  },
+  {
+    "transaction": {
+      "transaction_id": "txn_0005",
+      "error_code": "CONN_REFUSED",
+      "error_message": "Could not establish connection to issuer host",
+      "amount": 1200.0,
+      "currency": "INR",
+      "payment_method": "netbanking",
+      "attempt_number": 1,
+      "minutes_since_first_attempt": 0,
+      "customer_id": "cust_006",
+      "issuer": "Axis"
+    },
+    "true_class": "network_error",
+    "true_recoverability": "auto_retry"
+  },
+  {
+    "transaction": {
+      "transaction_id": "txn_0006",
+      "error_code": "INSUFFICIENT_FUNDS",
+      "error_message": "Insufficient balance in account",
+      "amount": 8999.0,
+      "currency": "INR",
+      "payment_method": "card",
+      "attempt_number": 1,
+      "minutes_since_first_attempt": 0,
+      "customer_id": "cust_007",
+      "issuer": "HDFC"
+    },
+    "true_class": "insufficient_funds",
+    "true_recoverability": "retry_with_backoff"
+  },
+  {
+    "transaction": {
+      "transaction_id": "txn_0007",
+      "error_code": "NOT_ENOUGH_BALANCE",
+      "error_message": "Available balance is less than transaction amount",
+      "amount": 340.0,
+      "currency": "INR",
+      "payment_method": "upi",
+      "attempt_number": 1,
+      "minutes_since_first_attempt": 0,
+      "customer_id": "cust_008",
+      "issuer": null
+    },
+    "true_class": "insufficient_funds",
+    "true_recoverability": "retry_with_backoff"
+  },
+  {
+    "transaction": {
+      "transaction_id": "txn_0008",
+      "error_code": "R01_INSUFF",
+      "error_message": "Debit declined - insufficient funds",
+      "amount": 2100.0,
+      "currency": "INR",
+      "payment_method": "card",
+      "attempt_number": 3,
+      "minutes_since_first_attempt": 180,
+      "customer_id": "cust_009",
+      "issuer": "Kotak"
+    },
+    "true_class": "insufficient_funds",
+    "true_recoverability": "customer_action"
+  },
+  {
+    "transaction": {
+      "transaction_id": "txn_0009",
+      "error_code": "CARD_EXPIRED",
+      "error_message": "Card has expired",
+      "amount": 799.0,
+      "currency": "INR",
+      "payment_method": "card",
+      "attempt_number": 1,
+      "minutes_since_first_attempt": 0,
+      "customer_id": "cust_010",
+      "issuer": "HDFC"
+    },
+    "true_class": "card_expired",
+    "true_recoverability": "customer_action"
+  },
+  {
+    "transaction": {
+      "transaction_id": "txn_0010",
+      "error_code": "EXPIRED_CARD",
+      "error_message": "The card expiry date is in the past",
+      "amount": 1499.0,
+      "currency": "INR",
+      "payment_method": "card",
+      "attempt_number": 2,
+      "minutes_since_first_attempt": 10,
+      "customer_id": "cust_011",
+      "issuer": "SBI"
+    },
+    "true_class": "card_expired",
+    "true_recoverability": "customer_action"
+  },
+  {
+    "transaction": {
+      "transaction_id": "txn_0011",
+      "error_code": "INVALID_CVV",
+      "error_message": "CVV verification failed",
+      "amount": 649.0,
+      "currency": "INR",
+      "payment_method": "card",
+      "attempt_number": 1,
+      "minutes_since_first_attempt": 0,
+      "customer_id": "cust_012",
+      "issuer": "ICICI"
+    },
+    "true_class": "invalid_payment_details",
+    "true_recoverability": "customer_action"
+  },
+  {
+    "transaction": {
+      "transaction_id": "txn_0012",
+      "error_code": "INVALID_CARD_NUMBER",
+      "error_message": "Card number failed Luhn validation",
+      "amount": 3200.0,
+      "currency": "INR",
+      "payment_method": "card",
+      "attempt_number": 1,
+      "minutes_since_first_attempt": 0,
+      "customer_id": "cust_001",
+      "issuer": null
+    },
+    "true_class": "invalid_payment_details",
+    "true_recoverability": "customer_action"
+  },
+  {
+    "transaction": {
+      "transaction_id": "txn_0013",
+      "error_code": "INVALID_VPA",
+      "error_message": "Virtual payment address does not exist",
+      "amount": 500.0,
+      "currency": "INR",
+      "payment_method": "upi",
+      "attempt_number": 1,
+      "minutes_since_first_attempt": 0,
+      "customer_id": "cust_002",
+      "issuer": null
+    },
+    "true_class": "invalid_payment_details",
+    "true_recoverability": "customer_action"
+  },
+  {
+    "transaction": {
+      "transaction_id": "txn_0014",
+      "error_code": "FRAUD_SUSPECTED",
+      "error_message": "Transaction flagged as fraudulent by issuer",
+      "amount": 45000.0,
+      "currency": "INR",
+      "payment_method": "card",
+      "attempt_number": 1,
+      "minutes_since_first_attempt": 0,
+      "customer_id": "cust_003",
+      "issuer": "HDFC"
+    },
+    "true_class": "suspected_fraud",
+    "true_recoverability": "permanent_fail"
+  },
+  {
+    "transaction": {
+      "transaction_id": "txn_0015",
+      "error_code": "RISK_BLOCK",
+      "error_message": "Blocked by network risk engine",
+      "amount": 19999.0,
+      "currency": "INR",
+      "payment_method": "card",
+      "attempt_number": 1,
+      "minutes_since_first_attempt": 0,
+      "customer_id": "cust_004",
+      "issuer": "Axis"
+    },
+    "true_class": "suspected_fraud",
+    "true_recoverability": "permanent_fail"
+  },
+  {
+    "transaction": {
+      "transaction_id": "txn_0016",
+      "error_code": "DO_NOT_HONOR_FRAUD",
+      "error_message": "Issuer declined - suspected unauthorized use",
+      "amount": 12500.0,
+      "currency": "INR",
+      "payment_method": "card",
+      "attempt_number": 2,
+      "minutes_since_first_attempt": 15,
+      "customer_id": "cust_005",
+      "issuer": "SBI"
+    },
+    "true_class": "suspected_fraud",
+    "true_recoverability": "permanent_fail"
+  },
+  {
+    "transaction": {
+      "transaction_id": "txn_0017",
+      "error_code": "AUTH_FAILED",
+      "error_message": "3DS authentication failed",
+      "amount": 2750.0,
+      "currency": "INR",
+      "payment_method": "card",
+      "attempt_number": 1,
+      "minutes_since_first_attempt": 0,
+      "customer_id": "cust_006",
+      "issuer": "ICICI"
+    },
+    "true_class": "authentication_failed",
+    "true_recoverability": "customer_action"
+  },
+  {
+    "transaction": {
+      "transaction_id": "txn_0018",
+      "error_code": "OTP_TIMEOUT",
+      "error_message": "Customer did not enter OTP within time limit",
+      "amount": 1899.0,
+      "currency": "INR",
+      "payment_method": "card",
+      "attempt_number": 1,
+      "minutes_since_first_attempt": 0,
+      "customer_id": "cust_007",
+      "issuer": "HDFC"
+    },
+    "true_class": "authentication_failed",
+    "true_recoverability": "customer_action"
+  },
+  {
+    "transaction": {
+      "transaction_id": "txn_0019",
+      "error_code": "UPI_PIN_INCORRECT",
+      "error_message": "Incorrect UPI PIN entered",
+      "amount": 275.0,
+      "currency": "INR",
+      "payment_method": "upi",
+      "attempt_number": 2,
+      "minutes_since_first_attempt": 3,
+      "customer_id": "cust_008",
+      "issuer": null
+    },
+    "true_class": "authentication_failed",
+    "true_recoverability": "customer_action"
+  },
+  {
+    "transaction": {
+      "transaction_id": "txn_0020",
+      "error_code": "DO_NOT_HONOR",
+      "error_message": "Issuer declined the transaction",
+      "amount": 4500.0,
+      "currency": "INR",
+      "payment_method": "card",
+      "attempt_number": 1,
+      "minutes_since_first_attempt": 0,
+      "customer_id": "cust_009",
+      "issuer": "Kotak"
+    },
+    "true_class": "issuer_declined",
+    "true_recoverability": "retry_with_backoff"
+  },
+  {
+    "transaction": {
+      "transaction_id": "txn_0021",
+      "error_code": "ISSUER_UNAVAILABLE",
+      "error_message": "Issuing bank system unavailable",
+      "amount": 7800.0,
+      "currency": "INR",
+      "payment_method": "netbanking",
+      "attempt_number": 1,
+      "minutes_since_first_attempt": 0,
+      "customer_id": "cust_010",
+      "issuer": "SBI"
+    },
+    "true_class": "issuer_declined",
+    "true_recoverability": "retry_with_backoff"
+  },
+  {
+    "transaction": {
+      "transaction_id": "txn_0022",
+      "error_code": "DECLINED_BY_BANK",
+      "error_message": "Transaction declined by issuing bank policy",
+      "amount": 999.0,
+      "currency": "INR",
+      "payment_method": "card",
+      "attempt_number": 3,
+      "minutes_since_first_attempt": 120,
+      "customer_id": "cust_011",
+      "issuer": "Axis"
+    },
+    "true_class": "issuer_declined",
+    "true_recoverability": "customer_action"
+  },
+  {
+    "transaction": {
+      "transaction_id": "txn_0023",
+      "error_code": "LIMIT_EXCEEDED",
+      "error_message": "Transaction exceeds per-transaction limit",
+      "amount": 250000.0,
+      "currency": "INR",
+      "payment_method": "card",
+      "attempt_number": 1,
+      "minutes_since_first_attempt": 0,
+      "customer_id": "cust_012",
+      "issuer": "HDFC"
+    },
+    "true_class": "limit_exceeded",
+    "true_recoverability": "customer_action"
+  },
+  {
+    "transaction": {
+      "transaction_id": "txn_0024",
+      "error_code": "DAILY_LIMIT_HIT",
+      "error_message": "Daily transaction limit reached for this account",
+      "amount": 100000.0,
+      "currency": "INR",
+      "payment_method": "upi",
+      "attempt_number": 1,
+      "minutes_since_first_attempt": 0,
+      "customer_id": "cust_001",
+      "issuer": null
+    },
+    "true_class": "limit_exceeded",
+    "true_recoverability": "customer_action"
+  },
+  {
+    "transaction": {
+      "transaction_id": "txn_0025",
+      "error_code": "VELOCITY_LIMIT",
+      "error_message": "Too many attempts in a short window",
+      "amount": 1500.0,
+      "currency": "INR",
+      "payment_method": "card",
+      "attempt_number": 4,
+      "minutes_since_first_attempt": 8,
+      "customer_id": "cust_002",
+      "issuer": "ICICI"
+    },
+    "true_class": "limit_exceeded",
+    "true_recoverability": "customer_action"
+  },
+  {
+    "transaction": {
+      "transaction_id": "txn_0026",
+      "error_code": "INVALID_API_KEY",
+      "error_message": "Merchant API key is invalid or revoked",
+      "amount": 599.0,
+      "currency": "INR",
+      "payment_method": "card",
+      "attempt_number": 1,
+      "minutes_since_first_attempt": 0,
+      "customer_id": "cust_003",
+      "issuer": null
+    },
+    "true_class": "merchant_misconfiguration",
+    "true_recoverability": "merchant_action"
+  },
+  {
+    "transaction": {
+      "transaction_id": "txn_0027",
+      "error_code": "CURRENCY_NOT_SUPPORTED",
+      "error_message": "Currency USD not enabled for this merchant",
+      "amount": 120.0,
+      "currency": "INR",
+      "payment_method": "card",
+      "attempt_number": 1,
+      "minutes_since_first_attempt": 0,
+      "customer_id": "cust_004",
+      "issuer": null
+    },
+    "true_class": "merchant_misconfiguration",
+    "true_recoverability": "merchant_action"
+  },
+  {
+    "transaction": {
+      "transaction_id": "txn_0028",
+      "error_code": "METHOD_DISABLED",
+      "error_message": "EMI payment method not activated on this account",
+      "amount": 35000.0,
+      "currency": "INR",
+      "payment_method": "emi",
+      "attempt_number": 1,
+      "minutes_since_first_attempt": 0,
+      "customer_id": "cust_005",
+      "issuer": "HDFC"
+    },
+    "true_class": "merchant_misconfiguration",
+    "true_recoverability": "merchant_action"
+  },
+  {
+    "transaction": {
+      "transaction_id": "txn_0029",
+      "error_code": "GATEWAY_TIMEOUT",
+      "error_message": "Gateway timeout on final permitted attempt",
+      "amount": 3400.0,
+      "currency": "INR",
+      "payment_method": "card",
+      "attempt_number": 3,
+      "minutes_since_first_attempt": 45,
+      "customer_id": "cust_006",
+      "issuer": "SBI"
+    },
+    "true_class": "gateway_timeout",
+    "true_recoverability": "customer_action"
+  },
+  {
+    "transaction": {
+      "transaction_id": "txn_0030",
+      "error_code": "TXN_FAILED",
+      "error_message": "Transaction could not be completed",
+      "amount": 450.0,
+      "currency": "INR",
+      "payment_method": "wallet",
+      "attempt_number": 1,
+      "minutes_since_first_attempt": 0,
+      "customer_id": "cust_007",
+      "issuer": null
+    },
+    "true_class": "issuer_declined",
+    "true_recoverability": "retry_with_backoff"
+  }
+]
